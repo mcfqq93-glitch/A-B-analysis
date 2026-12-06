@@ -3,6 +3,9 @@
 [![tests](https://github.com/mcfqq93-glitch/A-B-analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/mcfqq93-glitch/A-B-analysis/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
+[![在线试用](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://ab-analysis.streamlit.app/)
+
+**在线试用计算器：https://ab-analysis.streamlit.app/**
 
 > **一句话结论**：新版落地页没有带来转化提升，建议不上线、不延长实验，把资源转向下一轮改版假设。
 
@@ -86,9 +89,16 @@
 把上面的方法做成一个网页工具，产品和运营同学不写代码也能自助使用：
 
 - **实验前**：输入基线转化率、想检测的最小提升、每日流量，得到每组样本量和预计实验天数。
-- **实验后**：输入两组用户数和转化数，得到分流检查、显著性、置信区间和中文解读。
+- **实验后**：输入两组用户数和转化数，得到分流检查、显著性、置信区间和中文解读；再填入业务上值得上线的最小提升，直接给出“上线 / 不上线 / 继续实验”的结论卡片。
+- **载入示例**：两个页签都可一键载入示例场景（本项目真实数据等），第一次用也知道该填什么。
 
-本地运行：`streamlit run app/streamlit_app.py`
+**在线试用：https://ab-analysis.streamlit.app/**　本地运行：`streamlit run app/streamlit_app.py`
+
+<p align="center">
+  <img src="docs/img/03_card_real_data.jpg" width="720" alt="用本项目真实数据得到的上线结论卡片">
+</p>
+
+开发过程（每个需求的提示词、AI 第一版的对错、我的修改与验证）记录在 [docs/dev_log.md](docs/dev_log.md)。
 
 ## 项目结构
 
@@ -105,6 +115,7 @@
 │   ├── simulate.py     # CUPED 与偷看问题的模拟
 │   └── plotting.py     # 图表样式
 ├── app/streamlit_app.py   # 样本量规划 + 结果显著性计算器
+├── docs/dev_log.md        # 计算器 v2 的开发日志与截图
 ├── tests/                 # 单元测试（统计方法交叉验证、SQL 与 pandas 口径一致性）
 ├── data/                  # 原始数据与模拟数据（见 data/README.md）
 └── reports/figures/       # notebook 生成的图表
