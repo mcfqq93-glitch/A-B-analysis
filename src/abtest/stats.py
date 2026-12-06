@@ -16,7 +16,7 @@ __all__ = [
     "srm_check", "two_proportion_ztest", "chi2_independence", "sample_size_per_group",
     "power_two_proportions", "minimum_detectable_effect", "bootstrap_diff_in_means",
     "bootstrap_diff_binary", "permutation_test_binary", "cuped_adjust", "welch_ttest",
-    "adjust_pvalues",
+    "adjust_pvalues", "launch_decision",
 ]
 
 
@@ -291,3 +291,26 @@ def adjust_pvalues(p_values: Sequence[float], method: str = "holm") -> np.ndarra
     adj = np.empty(m)
     adj[order] = np.minimum(adj_sorted, 1)
     return adj
+
+
+# ---------------------------------------------------------------------------
+# 9. Launch decision (strict rule on the relative-lift CI)
+# ---------------------------------------------------------------------------
+def launch_decision(ci_rel: Sequence[float], threshold: float, srm_detected: bool = False) -> str:
+    """Turn the relative-lift CI and a business threshold into a decision.
+
+    Rules, checked in order (``threshold`` and ``ci_rel`` are fractions, 0.02 = 2%):
+
+    * ``"untrusted"``    SRM detected: the effect estimate cannot be trusted.
+    * ``"launch"``       lower bound >= threshold: even the worst case clears the bar.
+    * ``"stop"``         upper bound <  threshold: even the best case falls short.
+    * ``"inconclusive"`` otherwise: the CI straddles the threshold, collect more data.
+    """
+    if srm_detected:
+        return "untrusted"
+    lo, hi = ci_rel
+    if lo >= threshold:
+        return "launch"
+    if hi < threshold:
+        return "stop"
+    return "inconclusive"

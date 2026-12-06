@@ -10,8 +10,9 @@ import numpy as np
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from abtest.stats import (minimum_detectable_effect, power_two_proportions,  # noqa: E402
-                          sample_size_per_group, srm_check, two_proportion_ztest)
+from abtest.stats import (launch_decision, minimum_detectable_effect,  # noqa: E402
+                          power_two_proportions, sample_size_per_group, srm_check,
+                          two_proportion_ztest)
 from abtest.plotting import ACCENT, CONTROL, MUTED, TREATMENT, set_style  # noqa: E402
 
 set_style()
@@ -93,10 +94,11 @@ with tab_result:
         st.markdown("**实验组 Treatment**")
         n_t = st.number_input("用户数", 1, 10**9, 145_310, key="nt")
         x_t = st.number_input("转化数", 0, 10**9, 17_264, key="xt")
-    c3, c4, c5 = st.columns(3)
+    c3, c4, c5, c6 = st.columns(4)
     alpha_r = c3.select_slider("显著性水平 α ", [0.01, 0.05, 0.10], value=0.05)
     alt_label = c4.selectbox("备择假设", ["双侧：p_t ≠ p_c", "单侧：p_t > p_c", "单侧：p_t < p_c"])
     expected_share = c5.number_input("设计的实验组流量占比（%）", 1.0, 99.0, 50.0, 1.0) / 100
+    biz_threshold = c6.number_input("业务上值得上线的最小相对提升（%）", -100.0, 500.0, 2.0, 0.5) / 100
     alt = {"双侧": "two-sided", "单侧：p_t >": "larger", "单侧：p_t <": "smaller"}
     alternative = next(v for k, v in alt.items() if alt_label.startswith(k))
 
@@ -124,6 +126,27 @@ with tab_result:
     conf = 1 - alpha_r
     st.write(f"**绝对差 {conf:.0%} 置信区间**：[{r.ci_abs[0]*100:+.3f}, {r.ci_abs[1]*100:+.3f}] 个百分点　"
              f"**相对提升 {conf:.0%} 置信区间**：[{r.ci_rel[0]:+.2%}, {r.ci_rel[1]:+.2%}]　（z = {r.z:.3f}）")
+
+    # 上线结论卡片（严格口径：看相对提升置信区间与业务门槛的关系）
+    decision = launch_decision(r.ci_rel, biz_threshold, srm.srm_detected)
+    ci_txt = f"相对提升 {conf:.0%} 置信区间 [{r.ci_rel[0]:+.2%}, {r.ci_rel[1]:+.2%}]"
+    thr_txt = f"门槛 {biz_threshold:+.2%}"
+    title, reason, bg, fg = {
+        "untrusted": ("⚠️ 结果不可信：先排查分流问题", "检测到样本比例失衡（SRM），在找到原因之前不做上线决策。",
+                      "#fdecea", "#b42318"),
+        "launch": ("✅ 建议上线", f"{ci_txt}，下界不低于{thr_txt}：最坏情况下的提升也达到了业务门槛。",
+                   "#e7f6ef", "#11734f"),
+        "stop": ("⛔ 建议不上线，并结束实验", f"{ci_txt}，上界低于{thr_txt}：最好情况下的提升也达不到业务门槛。",
+                 "#fdecea", "#b42318"),
+        "inconclusive": ("⏳ 结果不确定，需继续收集数据", f"{ci_txt} 跨过了{thr_txt}：还无法判断真实提升是否达到业务门槛。",
+                         "#fff4e5", "#9a5b00"),
+    }[decision]
+    st.markdown(
+        f"""<div style="background:{bg};border-left:6px solid {fg};border-radius:8px;
+        padding:16px 20px;margin:12px 0;">
+        <div style="color:{fg};font-size:1.5rem;font-weight:700;margin-bottom:6px;">{title}</div>
+        <div style="color:#31302e;font-size:1rem;">{reason}</div></div>""",
+        unsafe_allow_html=True)
 
     mde_now = minimum_detectable_effect(r.p_control, n_c, alpha_r, 0.8, n_t / n_c)
     if r.p_value < alpha_r:
