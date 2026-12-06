@@ -130,3 +130,16 @@ def test_bootstrap_means_close_to_welch_ci():
 @pytest.mark.parametrize("p,n", [(1.0, 1_000), (0.0, 1_000), (0.995, 1_000)])
 def test_mde_returns_nan_when_unreachable(p, n):
     assert np.isnan(S.minimum_detectable_effect(p, n))
+
+
+@pytest.mark.parametrize("ci, srm, expected", [
+    ((0.025, 0.06), False, "launch"),
+    ((0.02, 0.06), False, "launch"),          # lower bound exactly at threshold
+    ((0.005, 0.04), False, "inconclusive"),   # significant but may be below threshold
+    ((-0.01, 0.03), False, "inconclusive"),
+    ((-0.01, 0.019), False, "stop"),
+    ((-0.05, -0.01), False, "stop"),          # significantly worse
+    ((0.025, 0.06), True, "untrusted"),       # SRM overrides everything
+])
+def test_launch_decision(ci, srm, expected):
+    assert S.launch_decision(ci, 0.02, srm) == expected
