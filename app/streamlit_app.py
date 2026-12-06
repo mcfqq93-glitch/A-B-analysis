@@ -17,7 +17,7 @@ from abtest.plotting import ACCENT, CONTROL, MUTED, TREATMENT, set_style  # noqa
 set_style()
 st.set_page_config(page_title="A/B 测试计算器", page_icon="📊", layout="wide")
 st.title("📊 A/B 测试计算器")
-st.caption("转化率类指标（0/1）的样本量规划与显著性分析。公式与推导见项目 notebooks 与 docs/learning_guide.md。")
+st.caption("转化率类指标（0/1）的样本量规划与显著性分析。公式与推导见项目 README。")
 
 tab_plan, tab_result = st.tabs(["① 实验前：样本量规划", "② 实验后：结果分析"])
 
