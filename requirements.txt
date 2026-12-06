@@ -5,4 +5,5 @@ statsmodels>=0.14
 matplotlib>=3.8
 jupyter>=1.0
 streamlit>=1.30
+duckdb>=1.0
 pytest>=7.4

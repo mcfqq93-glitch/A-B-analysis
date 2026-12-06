@@ -8,5 +8,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install numpy pandas scipy statsmodels matplotlib pytest
+      - run: pip install numpy pandas scipy statsmodels matplotlib duckdb pytest
       - run: pytest -q tests
