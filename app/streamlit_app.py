@@ -20,25 +20,76 @@ st.set_page_config(page_title="A/B 测试计算器", page_icon="📊", layout="w
 st.title("📊 A/B 测试计算器")
 st.caption("转化率类指标（0/1）的样本量规划与显著性分析。公式与推导见项目 README。")
 
+# ---------------------------------------------------------------------------
+# 示例数据：两个页签顶部的「载入示例」下拉框
+# ---------------------------------------------------------------------------
+PLAN_EXAMPLES = {
+    "本项目真实数据": ({"baseline": 12.0, "mde_type": "相对提升", "mde_rel": 5.0, "alpha": 0.05,
+                 "power": 0.8, "ratio": 1.0, "daily": 12_600},
+                "Udacity 数据集的基线转化率约 12%，日流量约 1.26 万，想检测 5% 的相对提升。"),
+    "一个显著提升的例子": ({"baseline": 10.0, "mde_type": "相对提升", "mde_rel": 10.0, "alpha": 0.05,
+                   "power": 0.8, "ratio": 1.0, "daily": 3_000},
+                  "预期改版效果较大（相对 +10%），日流量 3000 也能在约 10 天内完成。"),
+    "一个样本不足的例子": ({"baseline": 3.0, "mde_type": "相对提升", "mde_rel": 5.0, "alpha": 0.05,
+                   "power": 0.8, "ratio": 1.0, "daily": 2_000},
+                  "基线低（3%）、想检测的提升小、流量也小，所需天数远超可接受范围。"),
+}
+RESULT_EXAMPLES = {
+    "本项目真实数据": ({"nc": 145_274, "xc": 17_489, "nt": 145_310, "xt": 17_264},
+                "Udacity 落地页实验清洗后的真实结果：新页面没有带来提升。"),
+    "一个显著提升的例子": ({"nc": 20_000, "xc": 2_000, "nt": 20_000, "xt": 2_300},
+                  "两组各 2 万人，转化率 10.0% → 11.5%，提升明显，置信区间整体高于默认门槛 2%。"),
+    "一个样本不足的例子": ({"nc": 1_000, "xc": 100, "nt": 1_000, "xt": 115},
+                  "两组各只有 1000 人，点估计 +15% 看着不错，但置信区间很宽，无法下结论。"),
+}
+
+
+def _init_defaults(examples):
+    for k, v in next(iter(examples.values()))[0].items():
+        st.session_state.setdefault(k, v)
+
+
+def _load_example(examples, select_key):
+    name = st.session_state[select_key]
+    if name is None:
+        return
+    values, note = examples[name]
+    st.session_state.update(values)
+    st.session_state[f"{select_key}_note"] = f"已载入「{name}」：{note}"
+    st.session_state[select_key] = None   # 复位，方便再次选择同一个示例
+
+
+def example_picker(examples, select_key):
+    st.selectbox("载入示例", list(examples), index=None, key=select_key,
+                 placeholder="不知道填什么？选一个示例自动填入",
+                 on_change=_load_example, args=(examples, select_key))
+    if note := st.session_state.get(f"{select_key}_note"):
+        st.caption(note)
+
+
+_init_defaults(PLAN_EXAMPLES)
+_init_defaults(RESULT_EXAMPLES)
+
 tab_plan, tab_result = st.tabs(["① 实验前：样本量规划", "② 实验后：结果分析"])
 
 # ---------------------------------------------------------------------------
 with tab_plan:
+    example_picker(PLAN_EXAMPLES, "plan_example")
     c1, c2 = st.columns([1, 1.4])
     with c1:
         st.subheader("输入")
-        baseline = st.number_input("基线转化率（%）", 0.1, 99.0, 12.0, 0.1) / 100
-        mde_type = st.radio("MDE 类型", ["相对提升", "绝对提升（百分点）"], horizontal=True)
+        baseline = st.number_input("基线转化率（%）", 0.1, 99.0, step=0.1, key="baseline") / 100
+        mde_type = st.radio("MDE 类型", ["相对提升", "绝对提升（百分点）"], horizontal=True, key="mde_type")
         if mde_type == "相对提升":
-            mde_rel = st.number_input("最小可检测相对提升（%）", 0.1, 500.0, 5.0, 0.5) / 100
+            mde_rel = st.number_input("最小可检测相对提升（%）", 0.1, 500.0, step=0.5, key="mde_rel") / 100
             mde_abs = baseline * mde_rel
         else:
             mde_abs = st.number_input("最小可检测绝对提升（百分点）", 0.01, 50.0, 0.6, 0.05) / 100
             mde_rel = mde_abs / baseline
-        alpha = st.select_slider("显著性水平 α", [0.01, 0.05, 0.10], value=0.05)
-        power = st.select_slider("统计功效 1-β", [0.7, 0.8, 0.85, 0.9, 0.95], value=0.8)
-        ratio = st.number_input("实验组 : 对照组 人数比", 0.1, 10.0, 1.0, 0.1)
-        daily = st.number_input("每日进入实验的总用户数", 1, 10_000_000, 12_600, 100)
+        alpha = st.select_slider("显著性水平 α", [0.01, 0.05, 0.10], key="alpha")
+        power = st.select_slider("统计功效 1-β", [0.7, 0.8, 0.85, 0.9, 0.95], key="power")
+        ratio = st.number_input("实验组 : 对照组 人数比", 0.1, 10.0, step=0.1, key="ratio")
+        daily = st.number_input("每日进入实验的总用户数", 1, 10_000_000, step=100, key="daily")
 
     with c2:
         st.subheader("结果")
@@ -84,16 +135,16 @@ with tab_plan:
 
 # ---------------------------------------------------------------------------
 with tab_result:
-    st.caption("默认值为本项目 Udacity 数据集清洗后的真实结果。")
+    example_picker(RESULT_EXAMPLES, "result_example")
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("**对照组 Control**")
-        n_c = st.number_input("用户数", 1, 10**9, 145_274, key="nc")
-        x_c = st.number_input("转化数", 0, 10**9, 17_489, key="xc")
+        n_c = st.number_input("用户数", 1, 10**9, key="nc")
+        x_c = st.number_input("转化数", 0, 10**9, key="xc")
     with c2:
         st.markdown("**实验组 Treatment**")
-        n_t = st.number_input("用户数", 1, 10**9, 145_310, key="nt")
-        x_t = st.number_input("转化数", 0, 10**9, 17_264, key="xt")
+        n_t = st.number_input("用户数", 1, 10**9, key="nt")
+        x_t = st.number_input("转化数", 0, 10**9, key="xt")
     c3, c4, c5, c6 = st.columns(4)
     alpha_r = c3.select_slider("显著性水平 α ", [0.01, 0.05, 0.10], value=0.05)
     alt_label = c4.selectbox("备择假设", ["双侧：p_t ≠ p_c", "单侧：p_t > p_c", "单侧：p_t < p_c"])
